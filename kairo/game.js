@@ -326,20 +326,76 @@ function updateAudio(){
  if(engineNode?.port)engineNode.port.postMessage({...inputs(),active,run:runId})
 }
 function screen(mode){
+ $('recap').hidden=true;$('diagnostics').hidden=true;$('diagnostics').open=false;$('copy-status').textContent='';
  state=mode;if(mode==='run'&&document.activeElement instanceof HTMLButtonElement)document.activeElement.blur();$('menu').hidden=mode!=='menu';$('result').hidden=mode==='run'||mode==='menu';
  $('pause').hidden=$('touch').hidden=mode!=='run';clearInput();layoutHud();alignMusic();updateAudio()
 }
 function start(){
- runId++;gearIndex=1;gearClock=0;audio();music.currentTime=0;s=x=v=steer=slip=t=shake=drift=flash=peak=0;trace=[];screen('run')
+ resetReport();runId++;gearIndex=1;gearClock=0;audio();music.currentTime=0;s=x=v=steer=slip=t=shake=drift=flash=peak=0;trace=[];screen('run')
 }
 function pause(){
- if(state==='paused'){audio();screen('run');return}
+ if(state==='paused'){framesReport.skip=true;audio();screen('run');return}
  if(state!=='run')return;
- screen('paused');$('heading').textContent='PAUSED';$('caption').textContent='KAIRO   /   MIDNIGHT RUN';$('detail').textContent=time(t)+'   •   '+floor(s)+' M';$('again').textContent='RESUME  ❯'
+ framesReport.pauses++;screen('paused');$('heading').textContent='PAUSED';$('caption').textContent='KAIRO   /   MIDNIGHT RUN';$('detail').textContent=time(t)+'   •   '+floor(s)+' M';$('again').textContent='RESUME  ❯'
 }
+function splitLosses(current,previous){
+ const valid=a=>Array.isArray(a)&&a.length===12&&a.every((x,i)=>Number.isFinite(x)&&x>(i?a[i-1]:0));
+ if(!valid(current)||!valid(previous))return null;
+ return current.map((end,i)=>({
+  sector:i+1, loss:end-(i?current[i-1]:0)-(previous[i]-(i?previous[i-1]:0))
+ })).filter(row=>row.loss>=.005).sort((a,b)=>b.loss-a.loss||a.sector-b.sector).slice(0,2)
+}
+function showRecap(current,previous,hadBest){
+ const losses=splitLosses(current,previous),list=$('sectors'),note=$('recap-note');
+ $('recap').hidden=false;list.replaceChildren();note.hidden=!!losses?.length;
+ $('recap-title').textContent=losses?.length?'TIME LEFT ON THE ROAD':losses?'CLEAN ACROSS THE ROUTE':hadBest?'SECTORS':'BASELINE SET';
+ note.textContent=losses?'No sector was meaningfully slower than your previous best.':hadBest?'No full split record is available for the previous best.':'Your next finish can compare against this run.';
+ for(const {sector,loss} of (losses??[])){
+  const row=document.createElement('li'),name=document.createElement('span'),value=document.createElement('b');
+  const km=m=>(m/1000).toFixed(1);
+  name.textContent=String(sector).padStart(2,'0')+'  ·  '+km((sector-1)*300)+'–'+km(sector*300)+' km';
+  value.textContent='+'+loss.toFixed(2)+' s';
+  row.append(name,value);list.append(row)
+ }
+}
+let framesReport;
+function resetReport(){
+ framesReport={bins:new Uint32Array(301),count:0,slow:0,pauses:0,stalls:0,skip:true,orientations:new Set(),scales:new Set()};
+}
+resetReport();
+function trackFrame(ms){
+ const r=framesReport;
+ if(r.skip){r.skip=false;return}
+ r.bins[min(300,Math.round(ms))]++;r.count++;if(ms>25)r.slow++;
+ r.orientations.add(innerWidth>innerHeight?'landscape':'portrait');r.scales.add(scale.toFixed(2))
+}
+function buildReport(){
+ const r=framesReport,find=f=>{
+  let n=0;const target=Math.ceil(r.count*f);
+  for(let i=0;i<r.bins.length;i++){n+=r.bins[i];if(n>=target)return i===300?'300+':i}
+ };
+ return ['KAIRO / checkpoint 02 / local frame report',
+  'Viewport: '+innerWidth+' × '+innerHeight+' CSS px • '+([...r.orientations].join(', ')||'not sampled'),
+  'Active callbacks: '+r.count+(r.count?' • p50 '+find(.5)+' ms • p95 '+find(.95)+' ms':''),
+  'Over 25 ms: '+(r.count?(100*r.slow/r.count).toFixed(1)+'%':'not sampled'),
+  'Render scales: '+([...r.scales].join(' → ')||'not sampled'),
+  'Pauses: '+r.pauses+' • long stalls (>600 ms): '+r.stalls,
+  'Browser callback timing, not input latency or presented FPS. Nothing was sent.'].join('\n')
+}
+$('copy-report').onclick=async()=>{
+ const field=$('report'),status=$('copy-status');
+ try{await navigator.clipboard.writeText(field.value);status.textContent='Copied.'}
+ catch{field.focus();field.select();status.textContent='Select and copy the report.'}
+};
 function finish(){
- screen('finish');let pb=!best||t<best;
- $('heading').textContent=time(t);$('caption').textContent=pb?'NEW PERSONAL BEST':'RUN COMPLETE';$('detail').textContent='TOP SPEED   '+Math.round(peak*3.6)+' KM/H   •   '+(best?(pb?'−':'+')+abs(best-t).toFixed(3)+' S':'3.60 KM');$('again').textContent='RACE AGAIN  ❯';
+ const previous=best,previousSplits=ghost,pb=!previous||t<previous;
+ screen('finish');
+ $('heading').textContent=time(t);$('caption').textContent=pb?'NEW PERSONAL BEST':'RUN COMPLETE';
+ const gap=t-previous,delta=!previous?'3.60 KM':Math.abs(gap)<.0005?'MATCHED PB':(gap<0?'−':'+')+abs(gap).toFixed(3)+' S VS PREVIOUS PB';
+ $('detail').textContent='TOP SPEED   '+Math.round(peak*3.6)+' KM/H   •   '+delta;
+ $('again').textContent='RACE AGAIN  ❯';
+ showRecap(trace,previousSplits,!!previous);
+ $('report').value=buildReport();$('diagnostics').hidden=false;
  if(pb){best=t;ghost=trace;try{localStorage.kairoRun=JSON.stringify([best,trace])}catch{}record()}
 }
 $('start').onclick=start;$('again').onclick=()=>state==='paused'?pause():start();$('home').onclick=()=>screen('menu');$('pause').onclick=pause;
@@ -463,8 +519,9 @@ function hud(){
 let last=0,avg=16,frames=0;
 function loop(now){
  let elapsed=last?now-last:16;last=now;
- if(state==='run'&&elapsed>600){pause();elapsed=16}
+ if(state==='run'&&elapsed>600){framesReport.stalls++;pause();elapsed=16}
  if(state==='run'){
+ trackFrame(elapsed);
  let dt=min(.5,elapsed/1000);while(dt>0&&state==='run'){let sub=min(.008,dt);step(sub);dt-=sub}
  scene();drawCar();hud();updateAudio();
  avg=avg*.95+elapsed*.05;if(++frames%40===0&&avg>24&&scale>.65){scale*=.83;resize()}
