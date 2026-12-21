@@ -61,7 +61,8 @@ try{
    const r=race;r.finishRank=2;r.playerFinishAt=52;s=3600;t=52;
    r.bots[0].finishAt=51;r.bots[0].s=3620;
    for(let i=1;i<r.bots.length;i++){r.bots[i].s=3575-i*12;r.bots[i].v=61;}
-   beginFinishShot();return {motion:reduceMotion.matches,length:finishShot.duration,trailing:finishShot.photo.cars.length};
+   beginFinishShot();const length=finishShot.duration;finishShot.duration=15000;
+   return {motion:reduceMotion.matches,length,trailing:finishShot.photo.cars.length};
  });
  assert.deepEqual(reduced,{motion:true,length:1450,trailing:6});
  await m.waitForFunction(()=>finishShot?.heroReady&&finishShot?.visible>0);
