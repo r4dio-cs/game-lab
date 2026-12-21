@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id),ctx=$('street').getContext('2d',{alpha:false}),ui=$('fx').getContext('2d'),car=new Image;
 car.src='car.webp';
+const heroArt=new Image;heroArt.decoding='async';heroArt.src='hero-front.png';
 const touchMedia=matchMedia('(any-pointer: coarse)');
 // A consistent intentionally low-resolution world; keep UI backing pixels separate.
 const WORLD_SCALES=[.64,.56,.49], HUD_MAX_DPR=2, HUD_MAX_PIXELS=6500000;
@@ -72,10 +73,10 @@ let raceMode='rival',race=null,passUntil=0,finishShot=null;
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const ordinal=n=>['','1ST','2ND','3RD','4TH','5TH','6TH','7TH','8TH'][n]||String(n);
 function beginFinishShot(){
- const photo=KairoFinish.snapshot(race,x,s);finishShot={photo,at:performance.now(),duration:reduceMotion.matches?1450:2950,visible:0};
+ const photo=KairoFinish.snapshot(race,x,s,v);finishShot={photo,at:performance.now(),duration:reduceMotion.matches?1450:3350,visible:0,heroReady:false};
  screen('finishshot');
  $('shot-place').textContent=ordinal(photo.rank)+' / '+photo.total;
- $('shot-note').textContent=photo.cars.length?photo.cars.length+' STILL APPROACHING':'THE PACK HAS FINISHED';
+ $('shot-note').textContent=photo.cars.length?photo.cars.length+' CARS BEHIND':'BAY ROUTE COMPLETE';
  $('finish-shot').hidden=false;
  $('skip-shot').focus({preventScroll:true});
 }
@@ -90,9 +91,9 @@ $('skip-shot').onclick=endFinishShot;
 function renderFinishShot(now){
  const shot=finishShot;if(!shot)return;
  const phase=clamp((now-shot.at)/shot.duration,0,1);
- const time=reduceMotion.matches?0:phase*2.85;
+ const time=reduceMotion.matches?0:phase*3.35;
  ui.clearRect(0,0,W,H);
- shot.visible=KairoFinish.draw(ctx,W,H,shot.photo,time,{center,slope,walls,signs,colors,glow},reduceMotion.matches);
+ Object.assign(shot,KairoFinish.draw(ctx,W,H,shot.photo,time,{center,slope,walls,signs,colors,glow,hero:heroArt,asphalt},reduceMotion.matches));
  if(phase>=1)endFinishShot()
 }
 let storedShiro;
@@ -482,7 +483,7 @@ function buildReport(){
   let n=0;const target=Math.ceil(r.count*f);
   for(let i=0;i<r.bins.length;i++){n+=r.bins[i];if(n>=target)return i===300?'300+':i}
  };
- return ['KAIRO / checkpoint 08 / local frame report',
+ return ['KAIRO / checkpoint 09 / local frame report',
   'Mode: '+raceMode+(race?' / Shiro '+shiroTier(race.tier):''),
   'Viewport: '+innerWidth+' × '+innerHeight+' CSS px • '+([...r.orientations].join(', ')||'not sampled'),
   'Active callbacks: '+r.count+(r.count?' • p50 '+find(.5)+' ms • p95 '+find(.95)+' ms':''),
