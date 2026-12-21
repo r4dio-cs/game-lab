@@ -41,12 +41,14 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #copy-report{font-size:11px;padding:10px;min-width:0;min-height:44px}
 #copy-status{margin-left:6px}
 @media(max-height:480px){#result>div{justify-content:flex-start}#result h3{font-size:46px}#recap{margin-bottom:8px}#result #again{padding-block:10px;min-height:44px}}
+/* Pixel composition is art treatment, not HUD rendering or a CRT overlay. */
+#street{image-rendering:crisp-edges;image-rendering:pixelated}
 </style>
 <canvas id="street"></canvas><div id="shade"></div><canvas id="fx"></canvas>
 <section id="menu"><header><span class="logo"></span>東京 &nbsp; / &nbsp; TOKYO &nbsp; 00:47</header>
 <main><h1>KAIRO</h1><h2>MIDNIGHT RUN</h2><div class="meta">TIME TRIAL &nbsp; / &nbsp; 3.60 KM</div>
 <button id="start">START RUN <b>❯❯</b></button><p id="record"></p></main>
-<footer><span><kbd>W A S D</kbd> Drive</span><span><kbd>Space</kbd> Drift</span><span><kbd>R</kbd> Restart</span><span><kbd>Esc</kbd> Pause</span><a href="KAIRO-Split-Recap.html" download style="margin-left:auto;color:white;text-underline-offset:5px">Download offline ↓</a></footer></section>
+<footer><span><kbd>W A S D</kbd> Drive</span><span><kbd>Space</kbd> Drift</span><span><kbd>R</kbd> Restart</span><span><kbd>Esc</kbd> Pause</span><a href="KAIRO-Pixel-Checkpoint.html" download style="margin-left:auto;color:white;text-underline-offset:5px">Download offline ↓</a></footer></section>
 <div id="touch" hidden><button data-k="a" aria-label="Steer left">◀</button><button data-k="d" aria-label="Steer right">▶</button><button style="margin-left:auto" data-k=" ">Drift</button><button data-k="s">Brake</button><button data-k="w">Gas</button></div>
 <section id="result" hidden><div><div id="caption"></div><h3 id="heading"></h3><p id="detail"></p><section id="recap" hidden aria-label="Split recap">
 <div class="recap-head"><strong id="recap-title"></strong><span>300 M SECTORS</span></div><ol id="sectors"></ol><p id="recap-note" hidden></p>

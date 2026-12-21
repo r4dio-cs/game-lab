@@ -2,15 +2,26 @@
 const $=id=>document.getElementById(id),ctx=$('street').getContext('2d',{alpha:false}),ui=$('fx').getContext('2d'),car=new Image;
 car.src='car.webp';
 const touchMedia=matchMedia('(any-pointer: coarse)');
-let W,H,F,Y,scale=.88;
+// A consistent intentionally low-resolution world; keep UI backing pixels separate.
+const WORLD_SCALES=[.64,.56,.49], HUD_MAX_DPR=2, HUD_MAX_PIXELS=6500000;
+let W,H,F,Y,worldTier=0,scale=WORLD_SCALES[0];
 let hudLayout={}; 
 function layoutHud(){
  const touch=$('touch').getBoundingClientRect(),tools=$('tools').getBoundingClientRect();
  hudLayout={touchTop:touch.height?touch.top:innerHeight, toolsBottom:tools.bottom};
 }
 function resize(){
- H=Math.round(Math.min(innerHeight,900,1650*innerHeight/innerWidth)*scale);W=Math.round(H*innerWidth/innerHeight);
- $('street').width=W;$('street').height=H;$('fx').width=W;$('fx').height=H;
+ const vw=Math.max(1,innerWidth),vh=Math.max(1,innerHeight);
+ H=Math.max(1,Math.round(Math.min(vh,900,1650*vh/vw)*scale));
+ W=Math.max(1,Math.round(H*vw/vh));
+ const street=$('street'),fx=$('fx');
+ if(street.width!==W)street.width=W;
+ if(street.height!==H)street.height=H;
+ const dpr=Math.min(devicePixelRatio||1,HUD_MAX_DPR,Math.sqrt(HUD_MAX_PIXELS/(vw*vh)));
+ const hudWidth=Math.max(1,Math.round(vw*dpr)),hudHeight=Math.max(1,Math.round(vh*dpr));
+ if(fx.width!==hudWidth)fx.width=hudWidth;
+ if(fx.height!==hudHeight)fx.height=hudHeight;
+ ui.setTransform(hudWidth/W,0,0,hudHeight/H,0,0);
  F=Math.min(H*.93,W*.85);Y=Math.floor(H*.405);layoutHud()
 }
 addEventListener('resize',resize);touchMedia.addEventListener('change',layoutHud);resize();
@@ -374,7 +385,7 @@ function buildReport(){
   let n=0;const target=Math.ceil(r.count*f);
   for(let i=0;i<r.bins.length;i++){n+=r.bins[i];if(n>=target)return i===300?'300+':i}
  };
- return ['KAIRO / checkpoint 02 / local frame report',
+ return ['KAIRO / checkpoint 03 / local frame report',
   'Viewport: '+innerWidth+' × '+innerHeight+' CSS px • '+([...r.orientations].join(', ')||'not sampled'),
   'Active callbacks: '+r.count+(r.count?' • p50 '+find(.5)+' ms • p95 '+find(.95)+' ms':''),
   'Over 25 ms: '+(r.count?(100*r.slow/r.count).toFixed(1)+'%':'not sampled'),
@@ -524,7 +535,10 @@ function loop(now){
  trackFrame(elapsed);
  let dt=min(.5,elapsed/1000);while(dt>0&&state==='run'){let sub=min(.008,dt);step(sub);dt-=sub}
  scene();drawCar();hud();updateAudio();
- avg=avg*.95+elapsed*.05;if(++frames%40===0&&avg>24&&scale>.65){scale*=.83;resize()}
+ avg=avg*.95+elapsed*.05;
+ if(++frames%90===0&&avg>24&&worldTier<WORLD_SCALES.length-1){
+  scale=WORLD_SCALES[++worldTier];resize()
+ }
  }
  requestAnimationFrame(loop)
 }
