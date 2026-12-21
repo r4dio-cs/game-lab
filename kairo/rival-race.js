@@ -6,12 +6,15 @@ const KairoRivals=(()=>{
   {name:'CYAN',lane:-3.30,start:18,pace:57.8,launch:10.9,phase:.10,color:'#46dcff',filter:'hue-rotate(169deg) saturate(.86) brightness(1.25)'},
   {name:'GOLD',lane:3.30,start:21,pace:58.0,launch:10.8,phase:.38,color:'#ffd072',filter:'hue-rotate(44deg) saturate(.94) brightness(1.15)'},
   {name:'VIOLET',lane:-2.93,start:40,pace:64.2,launch:11.5,phase:1.56,color:'#c3a0ff',filter:'hue-rotate(270deg) saturate(.78) brightness(1.32)'},
-  {name:'MINT',lane:2.74,start:53,pace:66.9,launch:11.8,phase:3.28,color:'#6effbe',filter:'hue-rotate(125deg) saturate(.72) brightness(1.25)'}
+  {name:'MINT',lane:2.74,start:53,pace:66.9,launch:11.8,phase:3.28,color:'#6effbe',filter:'hue-rotate(125deg) saturate(.72) brightness(1.25)'},
+  {name:'CRIMSON',lane:-3.60,start:58,pace:67.6,launch:11.85,phase:2.08,color:'#fa78ad',filter:'hue-rotate(327deg) saturate(1.05) brightness(1.23)'},
+  {name:'COBALT',lane:3.38,start:68,pace:68.75,launch:12.0,phase:4.84,color:'#9fb9ff',filter:'hue-rotate(217deg) saturate(.92) brightness(1.37)'},
+  {name:'SHIRO',leader:true,lane:0,start:76,pace:70.15,launch:12.3,phase:5.60,color:'#eaf9ff',filter:'saturate(.08) brightness(1.76) contrast(1.03)'}
  ];
  const CONTACT=1.78,CLEAR=1.91,CLOSE=4.05,THREAD_WINDOW=.30;
  const clamp=(n,lo,hi)=>max(lo,min(n,hi));
  function create(length=3600){
-  return {length,elapsed:0,clean:0,threads:0,taps:0,pending:null,finishRank:null,
+  return {length,elapsed:0,clean:0,threads:0,taps:0,pending:null,finishRank:null,playerFinishAt:null,
    bots:SPECS.map((sp,id)=>({...sp,id,s:sp.start,x:sp.lane,v:0,finishAt:null,touched:false,credited:false,contact:false}))}
  }
  function rank(r,s){
@@ -60,6 +63,7 @@ const KairoRivals=(()=>{
   }
   if(p.s>=r.length&&r.finishRank===null){
    const playerFinish=time0+dt*clamp((r.length-p.previousS)/max(.0001,p.s-p.previousS),0,1);
+   r.playerFinishAt=playerFinish;
    r.finishRank=1+r.bots.filter(b=>b.finishAt!==null&&b.finishAt<=playerFinish).length;
   }
   return award||penalty?{award,penalty}:null

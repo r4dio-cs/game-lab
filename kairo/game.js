@@ -88,6 +88,11 @@ function drawRivals(){
   for(const side of [-1,1])glow(c,xp+side*width*.24,foot+width*.13,width*.20,width*.30,'#ff240d',.47);
   c.imageSmoothingEnabled=false;
   c.drawImage(tile,xp-width*.5,foot-width*.56,width,width*.56);
+  if(b.leader&&d>9&&d<114){
+   const badgeSize=clamp(width*.18,7,17),yy=foot-width*.67;
+   box(c,'#071520d9',xp-badgeSize*2,yy-badgeSize,badgeSize*4,badgeSize+3);
+   label(c,'SHIRO',xp,yy,badgeSize,'#e8fbff','center','italic bold');
+  }
   c.restore()
  }
 }
@@ -436,7 +441,7 @@ function buildReport(){
   let n=0;const target=Math.ceil(r.count*f);
   for(let i=0;i<r.bins.length;i++){n+=r.bins[i];if(n>=target)return i===300?'300+':i}
  };
- return ['KAIRO / checkpoint 04 / local frame report',
+ return ['KAIRO / checkpoint 05 / local frame report',
   'Mode: '+raceMode,
   'Viewport: '+innerWidth+' × '+innerHeight+' CSS px • '+([...r.orientations].join(', ')||'not sampled'),
   'Active callbacks: '+r.count+(r.count?' • p50 '+find(.5)+' ms • p95 '+find(.95)+' ms':''),
@@ -452,10 +457,13 @@ $('copy-report').onclick=async()=>{
 };
 function finish(){
  if(race){
-  const rank=KairoRivals.rank(race,s),ordinal=['','1ST','2ND','3RD','4TH','5TH'][rank]||String(rank);
-  screen('finish');$('heading').textContent=ordinal;$('caption').textContent='BAY ROUTE  /  RIVALS';
-  $('detail').textContent=time(t)+'   •   '+Math.round(peak*3.6)+' KM/H TOP SPEED';
-  $('recap').hidden=false;$('recap-unit').textContent='3.60 KM';$('recap-title').textContent='PASSING REPORT';$('sectors').replaceChildren();
+  const rank=KairoRivals.rank(race,s),ordinal=['','1ST','2ND','3RD','4TH','5TH','6TH','7TH','8TH'][rank]||String(rank);
+  screen('finish');$('heading').textContent=ordinal;$('caption').textContent='BAY ROUTE SHOWDOWN  /  '+(race.bots.length+1)+' RACERS';
+  const shiro=race.bots.find(b=>b.leader);
+  const gap=shiro.finishAt===null?'BEAT SHIRO':Math.abs(race.playerFinishAt-shiro.finishAt)<.0005?'MATCHED SHIRO':
+   (race.playerFinishAt>shiro.finishAt?'+':'−')+abs(race.playerFinishAt-shiro.finishAt).toFixed(3)+' S VS SHIRO';
+  $('detail').textContent=time(t)+'   •   '+gap;
+  $('recap').hidden=false;$('recap-unit').textContent=Math.round(peak*3.6)+' KM/H TOP';$('recap-title').textContent='PASSING REPORT';$('sectors').replaceChildren();
   const note=$('recap-note');note.hidden=false;const count=(n,unit,plural)=>n+' '+(n===1?unit:plural);
   note.textContent=[count(race.clean,'close pass','close passes'),count(race.threads,'threaded gap','threaded gaps'),count(race.taps,'tap','taps')].join('  ·  ');
   $('again').textContent='RACE AGAIN  ❯';$('report').value=buildReport();$('diagnostics').hidden=false;return
