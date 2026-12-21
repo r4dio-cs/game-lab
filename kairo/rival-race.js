@@ -11,11 +11,56 @@ const KairoRivals=(()=>{
   {name:'COBALT',lane:3.38,start:68,pace:68.75,launch:12.0,phase:4.84,color:'#9fb9ff',filter:'hue-rotate(217deg) saturate(.92) brightness(1.37)'},
   {name:'SHIRO',leader:true,lane:0,start:76,pace:70.15,launch:12.3,phase:5.60,color:'#eaf9ff',filter:'saturate(.08) brightness(1.76) contrast(1.03)'}
  ];
+ const TIERS=Object.freeze([
+  Object.freeze({name:'STREET',pace:67.8}),
+  Object.freeze({name:'CLUB',pace:70.15}),
+  Object.freeze({name:'PRO',pace:72.12}),
+  Object.freeze({name:'ACE',pace:72.58}),
+  Object.freeze({name:'LEGEND',pace:72.91})
+ ]);
  const CONTACT=1.78,CLEAR=1.91,CLOSE=4.05,THREAD_WINDOW=.30;
  const clamp=(n,lo,hi)=>max(lo,min(n,hi));
- function create(length=3600){
-  return {length,elapsed:0,clean:0,threads:0,taps:0,pending:null,finishRank:null,playerFinishAt:null,
-   bots:SPECS.map((sp,id)=>({...sp,id,s:sp.start,x:sp.lane,v:0,finishAt:null,touched:false,credited:false,contact:false}))}
+ const validTier=n=>Number.isInteger(n)&&n>=0&&n<TIERS.length;
+ function profile(saved,soloBest){
+  if(saved&&saved.version===1&&validTier(saved.tier))return {
+   version:1,tier:saved.tier,heavyLosses:saved.heavyLosses===1?1:0
+  };
+  return {version:1,tier:soloBest>0&&soloBest<51.8?2:1,heavyLosses:0}
+ }
+ function targetSpeed(b,s){
+  return b.pace+.8*sin(s*.017+b.phase)+.6*sin(s*.008+b.phase*1.3)
+ }
+ const benchmarkCache=new Map();
+ function benchmark(length,tier){
+  const key=length+':'+tier;
+  if(benchmarkCache.has(key))return benchmarkCache.get(key);
+  const b={...SPECS.find(x=>x.leader),pace:TIERS[tier].pace};
+  let s=b.start,v=0,time=0;const dt=.008;
+  while(s<length){
+   v+=clamp(targetSpeed(b,s)-v,-7*dt,b.launch*dt);
+   const distance=v*dt;
+   time+=min(dt,(length-s)/max(.0001,v));s+=distance
+  }
+  benchmarkCache.set(key,time);return time
+ }
+ function adjust(r,previous){
+  const shiro=r.bots.find(b=>b.leader);
+  const next={...previous,tier:r.tier};
+  if(!shiro||r.playerFinishAt===null)return next;
+  const delta=r.playerFinishAt-(shiro.finishAt??benchmark(r.length,r.tier));
+  if((shiro.finishAt===null&&delta<.02)||delta<-.02){
+   const step=delta< -1.1&&r.taps<2?2:1;
+   next.tier=min(TIERS.length-1,r.tier+step);next.heavyLosses=0;
+  }else if(delta>1.8){
+   next.heavyLosses=(previous.heavyLosses||0)+1;
+   if(next.heavyLosses>=2){next.tier=max(0,r.tier-1);next.heavyLosses=0}
+  }else next.heavyLosses=0;
+  return next
+ }
+ function create(length=3600,tier=1){
+  if(!validTier(tier))tier=1;
+  return {length,tier,elapsed:0,clean:0,threads:0,taps:0,pending:null,finishRank:null,playerFinishAt:null,
+   bots:SPECS.map((sp,id)=>({...sp,pace:sp.leader?TIERS[tier].pace:sp.pace,id,s:sp.start,x:sp.lane,v:0,finishAt:null,touched:false,credited:false,contact:false,defend:0,lineLocked:false}))}
  }
  function rank(r,s){
   if(r.finishRank!==null)return r.finishRank;
@@ -30,11 +75,21 @@ const KairoRivals=(()=>{
   for(const b of r.bots){
    if(b.finishAt!==null){b.s+=b.v*dt;continue}
    const prev=b.s,prevX=b.x;
-   const wave=.8*sin(prev*.017+b.phase)+.6*sin(prev*.008+b.phase*1.3);
-   const target=b.pace+wave;
+   const target=targetSpeed(b,prev);
    b.v+=clamp(target-b.v,-7*dt,b.launch*dt);
    const next=prev+b.v*dt;b.s=min(r.length,next);
-   const line=b.lane+.34*sin(next*.010+b.phase)+.22*sin(next*.023+b.phase);
+   // At most one readable inside-line move per approach, no reaction once alongside.
+   // The maneuver changes lateral position only; it never touches v or pace.
+   if(b.leader){
+    const ahead=prev-p.previousS;
+    if(ahead>60||ahead< -8){b.defend=0;b.lineLocked=false}
+    if(ahead>=22&&ahead<=42&&!b.lineLocked&&abs(p.curve||0)>.0028){
+     const proposed=.78*sign(p.curve);
+     const clear=!r.bots.some(other=>other!==b&&abs(other.s-next)<11&&abs(other.x-(b.lane+proposed))<2.4);
+     if(clear){b.defend=proposed;b.lineLocked=true}
+    }
+   }
+   const line=b.lane+.34*sin(next*.010+b.phase)+.22*sin(next*.023+b.phase)+b.defend;
    b.x+=(line-b.x)*(1-Math.exp(-2.9*dt));
    if(next>=r.length)b.finishAt=time0+dt*(r.length-prev)/max(.0001,next-prev);
    const before=prev-p.previousS,after=b.s-p.s;
@@ -68,5 +123,5 @@ const KairoRivals=(()=>{
   }
   return award||penalty?{award,penalty}:null
  }
- return {create,tick,rank}
+ return {create,tick,rank,profile,adjust,benchmark,TIERS}
 })();

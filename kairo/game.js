@@ -69,6 +69,12 @@ let state='menu',s=0,x=0,v=0,steer=0,slip=0,t=0,shake=0,drift=0,keys={},best=0,t
 try{[best,ghost]=JSON.parse(localStorage.kairoRun||'[0,[]]')}catch{}
 const lengthM=3600;
 let raceMode='rival',race=null,passUntil=0;
+let storedShiro;
+try{storedShiro=JSON.parse(localStorage.kairoShiroV1||'null')}catch{}
+let shiroProfile=KairoRivals.profile(storedShiro,best);
+function shiroTier(level=shiroProfile.tier){return KairoRivals.TIERS[level].name}
+function showTier(){ $('shiro-level').textContent='SHIRO  /  '+shiroTier()+'  ·  ADAPTS BETWEEN RACES' }
+showTier();
 const rivalSprites=new Map();
 function drawRivals(){
  if(!race||!car.complete||!car.naturalWidth)return;
@@ -396,7 +402,7 @@ function screen(mode){
  $('pause').hidden=$('touch').hidden=mode!=='run';clearInput();layoutHud();alignMusic();updateAudio()
 }
 function start(mode=raceMode){
- raceMode=mode;race=mode==='rival'?KairoRivals.create(lengthM):null;passUntil=0;
+ raceMode=mode;race=mode==='rival'?KairoRivals.create(lengthM,shiroProfile.tier):null;passUntil=0;
  $('pass-callout').hidden=true;$('pass-callout').dataset.pass='';
  last=0;resetReport();runId++;gearIndex=1;gearClock=0;audio();music.currentTime=0;s=x=v=steer=slip=t=shake=drift=flash=peak=0;trace=[];screen('run')
 }
@@ -441,8 +447,8 @@ function buildReport(){
   let n=0;const target=Math.ceil(r.count*f);
   for(let i=0;i<r.bins.length;i++){n+=r.bins[i];if(n>=target)return i===300?'300+':i}
  };
- return ['KAIRO / checkpoint 05 / local frame report',
-  'Mode: '+raceMode,
+ return ['KAIRO / checkpoint 06 / local frame report',
+  'Mode: '+raceMode+(race?' / Shiro '+shiroTier(race.tier):''),
   'Viewport: '+innerWidth+' × '+innerHeight+' CSS px • '+([...r.orientations].join(', ')||'not sampled'),
   'Active callbacks: '+r.count+(r.count?' • p50 '+find(.5)+' ms • p95 '+find(.95)+' ms':''),
   'Over 25 ms: '+(r.count?(100*r.slow/r.count).toFixed(1)+'%':'not sampled'),
@@ -463,9 +469,14 @@ function finish(){
   const gap=shiro.finishAt===null?'BEAT SHIRO':Math.abs(race.playerFinishAt-shiro.finishAt)<.0005?'MATCHED SHIRO':
    (race.playerFinishAt>shiro.finishAt?'+':'−')+abs(race.playerFinishAt-shiro.finishAt).toFixed(3)+' S VS SHIRO';
   $('detail').textContent=time(t)+'   •   '+gap;
+  const updated=KairoRivals.adjust(race,shiroProfile),previousTier=race.tier;
+  shiroProfile=updated;try{localStorage.kairoShiroV1=JSON.stringify(updated)}catch{}
+  showTier();
   $('recap').hidden=false;$('recap-unit').textContent=Math.round(peak*3.6)+' KM/H TOP';$('recap-title').textContent='PASSING REPORT';$('sectors').replaceChildren();
   const note=$('recap-note');note.hidden=false;const count=(n,unit,plural)=>n+' '+(n===1?unit:plural);
   note.textContent=[count(race.clean,'close pass','close passes'),count(race.threads,'threaded gap','threaded gaps'),count(race.taps,'tap','taps')].join('  ·  ');
+  const change=updated.tier>previousTier?'SHIRO LEVEL UP':updated.tier<previousTier?'SHIRO EASES OFF':'SHIRO HOLDS PACE';
+  $('recap-title').textContent=change;$('recap-unit').textContent='NEXT  /  '+shiroTier();
   $('again').textContent='RACE AGAIN  ❯';$('report').value=buildReport();$('diagnostics').hidden=false;return
  }
  const previous=best,previousSplits=ghost,pb=!previous||t<previous;
@@ -548,7 +559,7 @@ function step(dt){
  if(v>0||s>0)t+=dt;
  s+=v*dt;
  if(race){
-  raceFeedback(KairoRivals.tick(race,dt,{previousS,previousX,s,x,v}));
+  raceFeedback(KairoRivals.tick(race,dt,{previousS,previousX,s,x,v,curve:bend(s+v*.55+12)}));
   if(passUntil&&t>=passUntil){$('pass-callout').hidden=true;passUntil=0}
  }
  if(s>=(trace.length+1)*300){
