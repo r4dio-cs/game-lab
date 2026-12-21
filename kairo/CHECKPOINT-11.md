@@ -1,0 +1,5 @@
+# KAIRO 11 — Personal Best Ghost
+
+Starts from Nitro Trial 10. Solo captures an in-memory 15 Hz distance, lateral position and steering trace (maximum 240 seconds). Only a new PB writes a trace. Stored locally; the existing 12-split PB format and Rivals stay unchanged. Opt in on the menu each page load; an existing PB made without this build needs a new record before a ghost can appear. The replay is a translucent cyan car; interpolation feeds rendering only. No collision, sound, input replay, network calls or physics changes. A corrupt or stale trace is ignored.
+
+Browser QA: append `<script src="test-ghost.js"></script>` after the production scripts in a private local preview, place the test alongside them, and click Run ghost checks. Do not ship the test script in the hosted build. Chrome completed the unchanged 53.944 s fixture with all 12 splits, wrote 811 samples (~12 KB), checked stale/corrupt data and sample limit, kept the record after a slower run, and drew the replay car. No physical mobile performance measurement.

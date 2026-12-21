@@ -1,0 +1,99 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover"><title>KAIRO — Personal Best Ghost</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#040910;color:white;font:600 14px Arial,sans-serif;overflow:hidden;user-select:none;--red:#ff432e}canvas,#menu,#shade{touch-action:none}canvas,#menu,#shade,#result{position:fixed;inset:0;width:100%;height:100%}#menu{background:linear-gradient(90deg,#02060ede,transparent 69%),linear-gradient(transparent 62%,#03070deb),url(cover.webp) center/cover}#shade{pointer-events:none;background:radial-gradient(ellipse,transparent 51%,#05081777)}header,footer{position:fixed;left:5%;right:5%;display:flex;align-items:center;gap:16px}header{top:6%;font-size:13px;letter-spacing:3px}footer{bottom:5%;font-size:12px;color:#dadde5;gap:2.3vw}i{color:var(--red)}.logo{display:inline-block;width:40px;height:19px;transform:skew(-28deg);background:repeating-linear-gradient(90deg,var(--red) 0 10px,transparent 10px 14px)}
+main{position:absolute;top:48%;left:5%;transform:translateY(-50%)}h1{font:bold italic clamp(80px,13vw,222px)/.89 Arial;letter-spacing:-.095em;margin:0 0 1vh -.04em;transform:skew(-5deg)}h2{font:900 italic clamp(16px,2.15vw,42px) Arial;letter-spacing:.46em;margin:0 0 5vh .3em;color:var(--red)}.meta{display:flex;align-items:center;gap:14px;letter-spacing:2px;font-size:12px;margin-bottom:23px}.meta:before{content:"";width:32px;height:2px;background:var(--red)}button{cursor:pointer;border:none;background:var(--red);color:white;font:bold italic 16px Arial;letter-spacing:1.6px;padding:20px 30px;clip-path:polygon(7% 0,100% 0,93% 100%,0 100%);min-width:238px}button:hover{background:#ff6548}button b{margin-left:26px;font-size:18px}kbd{display:inline-block;padding:4px 7px;border:1px solid #ffffff66;border-radius:4px;margin-right:6px;color:white}#tools{position:fixed;right:5%;top:5%;display:flex;gap:10px}#tools button,#touch button{min-width:0;background:#07111e88;border:1px solid #ffffff55;clip-path:none;border-radius:50%;width:44px;height:44px;padding:10px}svg{width:100%;stroke:white;stroke-width:1.7;fill:none}#result{background:#030710a6;backdrop-filter:blur(6px);text-align:center;display:grid;place-content:center}h3{font:bold italic 8vw Arial;letter-spacing:-.06em;margin:10px}p{letter-spacing:2px;margin:18px 0 32px}#home{background:transparent;margin-top:10px;font-size:13px}#touch{display:none;position:fixed;bottom:3%;width:100%;padding:0 3%;gap:8px}#touch button{height:60px;width:60px;font-size:12px}#touch button:active{background:#ff432e}[hidden]{display:none!important}
+@media(pointer:coarse){#touch{display:flex}footer{display:none}}@media(max-width:760px){header{font-size:10px}footer{font-size:10px}.meta{font-size:10px}main{top:52%}h2{margin-bottom:4vh}button{padding:14px 24px}#menu{background-position:62% center}}@media(orientation:portrait){main{top:31%}#menu{background-size:cover,cover,auto 64%;background-repeat:no-repeat;background-position:center,center,80% bottom}footer{display:none}}
+@media(max-width:540px){header{letter-spacing:1px;font-size:9px;gap:4px}header .logo{display:none}#tools{gap:4px;top:4%;right:3%}#tools button{width:33px;height:33px;padding:7px}} 
+/* Preserve the original skyline and controls; reserve room for phone cutouts and home bars. */
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#touch{bottom:max(10px,env(safe-area-inset-bottom));padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right));gap:clamp(4px,1.6vw,8px)}
+#touch button{width:clamp(46px,14vw,60px);height:clamp(46px,14vw,60px);padding:0;letter-spacing:.2px;flex:none;touch-action:none}
+#touch button[data-held]{background:#a72922de;border-color:#fff9}
+@media(any-pointer:coarse){#tools{top:max(8px,env(safe-area-inset-top));right:max(9px,env(safe-area-inset-right));gap:4px}#tools button{width:44px;height:44px;padding:11px;touch-action:manipulation}}
+@media(any-pointer:coarse){#touch{display:flex}footer{display:none}}
+@media(max-width:520px) and (orientation:portrait){
+ #menu header{top:calc(env(safe-area-inset-top) + 16px);width:calc(100% - 215px);line-height:1.5}
+}
+@media(orientation:landscape) and (max-height:450px){
+ #menu header{top:max(12px,env(safe-area-inset-top));left:max(5%,env(safe-area-inset-left))}
+ #menu main{left:max(5%,env(safe-area-inset-left))}
+}
+
+#result{display:block;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+#result>div{margin:0 auto;min-height:100%;max-width:440px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#result h3{font-size:clamp(42px,9vw,100px);line-height:.95;margin:9px 0}
+#result p{margin:8px 0 16px}
+#caption{letter-spacing:.16em;font-size:12px;color:#ff8a79}
+#result #detail{font-size:11px;line-height:1.55;letter-spacing:.07em}
+#recap{width:min(100%,360px);margin:0 0 18px;padding:13px 14px;background:#0c1927e8;border:1px solid #899aad50;border-left:3px solid var(--red);text-align:left}
+.recap-head{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:11px;letter-spacing:.11em}
+.recap-head span{color:#bdcbd9;font-size:9px}
+#sectors{padding:0;margin:6px 0 0;list-style:none}
+#sectors:empty{display:none}
+#sectors li{display:flex;justify-content:space-between;gap:10px;padding:8px 0 2px;border-top:1px solid #ffffff1c;font-variant-numeric:tabular-nums;font-size:13px}
+#sectors b{color:#ff9a82}
+#recap #recap-note{margin:9px 0 0;color:#dde6ed;font-size:13px;letter-spacing:0;line-height:1.35}
+#result br{display:none}
+#result #home{margin:5px 0 0;padding:8px 20px;min-height:44px}
+#diagnostics{width:min(100%,360px);color:#bdcbd9;font-size:12px;text-align:left;margin-top:6px}
+#diagnostics summary{cursor:pointer;text-align:center;min-height:44px;align-content:center}
+#report{width:100%;height:105px;color:#d8e5ef;background:#08121e;border:1px solid #ffffff45;border-radius:4px;resize:vertical;font:12px monospace;user-select:text}
+#copy-report{font-size:11px;padding:10px;min-width:0;min-height:44px}
+#copy-status{margin-left:6px}
+@media(max-height:480px){#result>div{justify-content:flex-start}#result h3{font-size:46px}#recap{margin-bottom:8px}#result #again{padding-block:10px;min-height:44px}}
+/* Pixel composition is art treatment, not HUD rendering or a CRT overlay. */
+#street{image-rendering:crisp-edges;image-rendering:pixelated}
+
+#launches{display:flex;flex-direction:column;align-items:flex-start;gap:9px}
+#launches #start{min-width:0;background:#0a1629d9;border:1px solid #d4deec75;clip-path:none;padding:10px 16px;min-height:44px;font-size:12px}
+#launches #start:hover{background:#263346}
+#pass-callout{position:fixed;top:29%;left:50%;transform:translateX(-50%) skewX(-6deg);pointer-events:none;padding:7px 13px;background:#081523ed;border-inline:3px solid #7de8ff;color:#b4f4ff;white-space:nowrap;font:italic 900 clamp(12px,2.4vw,22px)/1.1 Arial,sans-serif;letter-spacing:.11em}
+#pass-callout[data-pass="thread"]{border-color:#ff7544;color:#ffcc77;box-shadow:0 0 20px #ff602941}
+@media(max-height:450px){#launches{flex-direction:row;align-items:stretch;gap:6px}#launches #rival-start{min-width:0;padding:10px 17px}#launches #rival-start b{margin-left:6px}}
+@media(max-width:510px) and (orientation:portrait){#pass-callout{top:27%}}
+#menu #shiro-level{color:#b6e8f4;margin:-12px 0 12px;font:800 10px Arial,sans-serif;letter-spacing:.12em}
+
+#finish-shot{position:fixed;inset:0;pointer-events:none;color:white}
+.shot-kicker{position:absolute;top:calc(env(safe-area-inset-top) + 7%);left:6%;color:#e2f6ff;font:900 clamp(10px,1.6vw,17px) Arial;letter-spacing:.17em;text-shadow:0 2px 4px #020610}
+#shot-meta{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 6%);left:6%;display:flex;flex-direction:column}
+#shot-place{font:italic 900 clamp(37px,6vw,76px)/.9 Arial;letter-spacing:-.06em;text-shadow:0 3px 8px #020610}
+#shot-note{color:#b4d9ee;font:800 11px Arial;letter-spacing:.10em;margin-top:9px}
+#skip-shot{pointer-events:auto;position:absolute;right:5%;bottom:calc(env(safe-area-inset-bottom) + 5%);min-width:0;min-height:44px;padding:12px 17px;background:#07111dee;border:1px solid #9db3c6;clip-path:none;font-size:12px}
+@media(max-width:520px) and (orientation:portrait){.shot-kicker{top:calc(env(safe-area-inset-top) + 64px)}#shot-meta{bottom:calc(env(safe-area-inset-bottom) + 8%)}}
+#nitro-hud{position:fixed;left:3.7%;bottom:max(37px,calc(env(safe-area-inset-bottom) + 20px));pointer-events:none;display:flex;align-items:center;gap:9px;padding:9px 11px;background:#091425e8;border-left:3px solid #517087;font-size:11px;letter-spacing:.09em;color:#c0d0db}
+#nitro-hud strong{color:#e8f8ff;letter-spacing:.13em}
+#nitro-hud[data-phase="ready"],#nitro-hud[data-phase="active"]{border-color:#63dcff;color:#9ce8ff}
+#nitro-hud[data-phase="active"]{background:#09304cec}
+#nitro-hud #nitro-button{display:none}
+#nitro-help{max-width:285px;margin:0 0 12px;color:#cbecf5;font-size:12px;letter-spacing:.06em;line-height:1.45}
+@media(any-pointer:coarse){
+ #nitro-hud{left:50%;transform:translateX(-50%);bottom:calc(max(10px,env(safe-area-inset-bottom)) + clamp(46px,14vw,60px) + 7px);padding:0;background:transparent!important;border:0;z-index:1}
+ #nitro-hud kbd,#nitro-hud>strong,#nitro-state{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+ #nitro-hud #nitro-button{pointer-events:auto;display:block;background:#091425f2;border:1px solid #567483;border-radius:6px;clip-path:none;min-width:106px;width:auto;padding:6px 9px;min-height:44px;font:800 12px Arial;touch-action:none;color:#e0f7fb;line-height:1.15}
+ #nitro-button small{display:block;font-size:9px;color:#aabdc8;margin-top:4px}
+ #nitro-hud[data-phase="ready"] #nitro-button,#nitro-hud[data-phase="active"] #nitro-button{background:#064361;border-color:#6ee2ff}
+}
+#ghost-choice{display:flex;align-items:center;gap:9px;min-height:44px;font-size:13px;color:#e2f8ff;cursor:pointer}
+#ghost-opt{width:18px;height:18px;margin:0;accent-color:#63e0ff}
+#ghost-status{display:block;color:#b5d5e4;font-size:11px;line-height:1.25}
+#menu #record{margin:10px 0 0}
+@media(max-height:450px){#ghost-choice{min-height:38px}}
+</style>
+<canvas id="street"></canvas><div id="shade"></div><canvas id="fx"></canvas>
+<section id="menu"><header><span class="logo"></span>東京 &nbsp; / &nbsp; TOKYO &nbsp; 00:47</header>
+<main><h1>KAIRO</h1><h2>MIDNIGHT RUN</h2><div class="meta">BAY ROUTE &nbsp; / &nbsp; 8 RACERS</div>
+<p id="shiro-level" aria-live="polite"></p><p id="nitro-help">RIVALS TRIAL · Thread two cars to earn one Nitro burst.</p><div id="launches"><button id="rival-start">RACE SHIRO <b>❯❯</b></button>
+<button id="start">SOLO TIME TRIAL</button></div><label id="ghost-choice"><input type="checkbox" id="ghost-opt" autocomplete="off" aria-describedby="ghost-status">Show my ghost in Solo</label><small id="ghost-status"></small><p id="record"></p></main>
+<footer><span><kbd>W A S D</kbd> Drive</span><span><kbd>Space</kbd> Drift</span><span><kbd>Shift</kbd> Nitro</span><span><kbd>R</kbd> Restart</span><span><kbd>Esc</kbd> Pause</span><a href="KAIRO-PB-Ghost.html" download style="margin-left:auto;color:white;text-underline-offset:5px">Download offline ↓</a></footer></section>
+<aside id="pass-callout" hidden aria-live="polite"></aside><div id="touch" hidden><button data-k="a" aria-label="Steer left">◀</button><button data-k="d" aria-label="Steer right">▶</button><button style="margin-left:auto" data-k=" ">Drift</button><button data-k="s">Brake</button><button data-k="w">Gas</button></div>
+<aside id="nitro-hud" hidden><strong>NITRO</strong><span id="nitro-state" role="status"></span><kbd>Shift</kbd><button id="nitro-button" type="button" aria-disabled="true">NITRO <small id="nitro-touch-state">THREAD A GAP</small></button></aside>
+<section id="finish-shot" hidden aria-label="Finish hero tracking shot">
+<div class="shot-kicker">BAY ROUTE / FINISH</div>
+<div id="shot-meta"><strong id="shot-place"></strong><small id="shot-note"></small></div>
+<button id="skip-shot">RESULTS  ❯</button></section><section id="result" hidden><div><div id="caption"></div><h3 id="heading"></h3><p id="detail"></p><section id="recap" hidden aria-label="Split recap">
+<div class="recap-head"><strong id="recap-title"></strong><span id="recap-unit">300 M SECTORS</span></div><ol id="sectors"></ol><p id="recap-note" hidden></p>
+</section><button id="again"></button><br><button id="home">MAIN MENU</button><details id="diagnostics" hidden>
+<summary>Frame report</summary><textarea id="report" readonly aria-label="Frame report"></textarea>
+<button id="copy-report">COPY REPORT</button><span id="copy-status" role="status"></span></details></div></section>
+<div id="tools"><button id="music" aria-label="Toggle music" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="17" rx="3" ry="2.3" fill="white"/><ellipse cx="18" cy="15" rx="3" ry="2.3" fill="white"/></svg></button><button id="pause" hidden aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 4v16M15 4v16" stroke-width="4"/></svg></button><button id="sound" aria-label="Toggle all audio" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z"/><path id="wave" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button><button id="full" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button></div>
+<script src="nitro.js"></script><script src="rival-race.js"></script><script src="finish-shot.js"></script><script src="pb-ghost.js"></script><script src="game.js"></script></html>
