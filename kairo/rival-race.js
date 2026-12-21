@@ -35,7 +35,7 @@ const KairoRivals=(()=>{
   const ahead=14+v*.49;
   const tight=max(abs(courseBend(s+ahead*.52)),abs(courseBend(s+ahead)));
   const corner=smooth((tight-.0031)/.0042),launched=smooth((s-150)/175);
-  return min(78.4,base+launched*(2.95-8.8*corner))
+  return min(78.4,base+launched*(2.95-8.8*corner+1.8*(b.draft||0)*(1-corner)))
  }
  const flatBenchmarks=new Map(),courseBenchmarks=new WeakMap();
  function benchmark(length,tier,courseBend=null){
@@ -72,7 +72,7 @@ const KairoRivals=(()=>{
  function create(length=3600,tier=1,courseBend=null){
   if(!validTier(tier))tier=1;
   return {length,tier,courseBend,elapsed:0,clean:0,threads:0,taps:0,pending:null,finishRank:null,playerFinishAt:null,
-   bots:SPECS.map((sp,id)=>({...sp,pace:sp.leader?TIERS[tier].pace:sp.pace,id,s:sp.start,x:sp.lane,v:0,finishAt:null,touched:false,credited:false,contact:false,braking:false,defend:0,lineLocked:false}))}
+   bots:SPECS.map((sp,id)=>({...sp,pace:sp.leader?TIERS[tier].pace:sp.pace,id,s:sp.start,x:sp.lane,v:0,finishAt:null,touched:false,credited:false,contact:false,braking:false,draft:0,defend:0,lineLocked:false}))}
  }
  function rank(r,s){
   if(r.finishRank!==null)return r.finishRank;
@@ -87,6 +87,11 @@ const KairoRivals=(()=>{
   for(const b of r.bots){
    if(b.finishAt!==null){b.s+=b.v*dt;continue}
    const prev=b.s,prevX=b.x;
+   if(b.leader){
+    const follow=p.previousS-prev,lateral=abs(b.x-p.previousX);
+    const aero=follow>4&&follow<35&&lateral<2.15?smooth((35-follow)/12)*smooth((2.15-lateral)/.8):0;
+    b.draft+=(aero-b.draft)*(1-Math.exp(-2.7*dt));
+   }
    const target=targetSpeed(b,prev,b.v,r.courseBend);
    b.braking=target<b.v-.75;
    b.v+=clamp(target-b.v,-7*dt,b.launch*dt);

@@ -68,7 +68,33 @@ let drops=Array.from({length:430},()=>[rand(),rand(),rand()]);
 let state='menu',s=0,x=0,v=0,steer=0,slip=0,t=0,shake=0,drift=0,keys={},best=0,trace=[],ghost=[],split='',flash=0,peak=0;
 try{[best,ghost]=JSON.parse(localStorage.kairoRun||'[0,[]]')}catch{}
 const lengthM=3600;
-let raceMode='rival',race=null,passUntil=0;
+let raceMode='rival',race=null,passUntil=0,finishShot=null;
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const ordinal=n=>['','1ST','2ND','3RD','4TH','5TH','6TH','7TH','8TH'][n]||String(n);
+function beginFinishShot(){
+ const photo=KairoFinish.snapshot(race,x,s);finishShot={photo,at:performance.now(),duration:reduceMotion.matches?1450:2950,visible:0};
+ screen('finishshot');
+ $('shot-place').textContent=ordinal(photo.rank)+' / '+photo.total;
+ $('shot-note').textContent=photo.cars.length?photo.cars.length+' STILL APPROACHING':'THE PACK HAS FINISHED';
+ $('finish-shot').hidden=false;
+ $('skip-shot').focus({preventScroll:true});
+}
+function endFinishShot(){
+ if(state!=='finishshot')return;
+ const skip=$('skip-shot');
+ if(document.activeElement===skip)skip.blur();
+ finishShot=null;showRivalFinish();
+ $('again').focus({preventScroll:true});
+}
+$('skip-shot').onclick=endFinishShot;
+function renderFinishShot(now){
+ const shot=finishShot;if(!shot)return;
+ const phase=clamp((now-shot.at)/shot.duration,0,1);
+ const time=reduceMotion.matches?0:phase*2.85;
+ ui.clearRect(0,0,W,H);
+ shot.visible=KairoFinish.draw(ctx,W,H,shot.photo,time,{center,slope,walls,signs,colors,glow},reduceMotion.matches);
+ if(phase>=1)endFinishShot()
+}
 let storedShiro;
 try{storedShiro=JSON.parse(localStorage.kairoShiroV1||'null')}catch{}
 let shiroProfile=KairoRivals.profile(storedShiro,best);
@@ -128,6 +154,7 @@ function raceFeedback(event){
 }
 function raceGap(){
  const lead=race.bots.find(b=>b.leader),gap=Math.round(lead.s-s);
+ if(gap< -4&&lead.draft>.52)return 'SHIRO IN YOUR SLIPSTREAM';
  return abs(gap)<2?'SHIRO EVEN':gap>0?'SHIRO '+gap+' M AHEAD':'SHIRO '+abs(gap)+' M BACK'
 }
 function racePosition(){
@@ -405,11 +432,12 @@ function updateAudio(){
 function screen(mode){
  $('recap').hidden=true;$('diagnostics').hidden=true;$('diagnostics').open=false;$('copy-status').textContent='';
  $('pass-callout').hidden=mode!=='run'||!race||t>=passUntil;
- state=mode;if(mode==='run'&&document.activeElement instanceof HTMLButtonElement)document.activeElement.blur();$('menu').hidden=mode!=='menu';$('result').hidden=mode==='run'||mode==='menu';
+ $('finish-shot').hidden=mode!=='finishshot';
+ state=mode;if(mode==='run'&&document.activeElement instanceof HTMLButtonElement)document.activeElement.blur();$('menu').hidden=mode!=='menu';$('result').hidden=mode==='run'||mode==='menu'||mode==='finishshot';
  $('pause').hidden=$('touch').hidden=mode!=='run';clearInput();layoutHud();alignMusic();updateAudio()
 }
 function start(mode=raceMode){
- raceMode=mode;race=mode==='rival'?KairoRivals.create(lengthM,shiroProfile.tier,bend):null;passUntil=0;
+ finishShot=null;raceMode=mode;race=mode==='rival'?KairoRivals.create(lengthM,shiroProfile.tier,bend):null;passUntil=0;
  $('pass-callout').hidden=true;$('pass-callout').dataset.pass='';
  last=0;resetReport();runId++;gearIndex=1;gearClock=0;audio();music.currentTime=0;s=x=v=steer=slip=t=shake=drift=flash=peak=0;trace=[];screen('run')
 }
@@ -454,7 +482,7 @@ function buildReport(){
   let n=0;const target=Math.ceil(r.count*f);
   for(let i=0;i<r.bins.length;i++){n+=r.bins[i];if(n>=target)return i===300?'300+':i}
  };
- return ['KAIRO / checkpoint 07 / local frame report',
+ return ['KAIRO / checkpoint 08 / local frame report',
   'Mode: '+raceMode+(race?' / Shiro '+shiroTier(race.tier):''),
   'Viewport: '+innerWidth+' × '+innerHeight+' CSS px • '+([...r.orientations].join(', ')||'not sampled'),
   'Active callbacks: '+r.count+(r.count?' • p50 '+find(.5)+' ms • p95 '+find(.95)+' ms':''),
@@ -468,10 +496,9 @@ $('copy-report').onclick=async()=>{
  try{await navigator.clipboard.writeText(field.value);status.textContent='Copied.'}
  catch{field.focus();field.select();status.textContent='Select and copy the report.'}
 };
-function finish(){
- if(race){
-  const rank=KairoRivals.rank(race,s),ordinal=['','1ST','2ND','3RD','4TH','5TH','6TH','7TH','8TH'][rank]||String(rank);
-  screen('finish');$('heading').textContent=ordinal;$('caption').textContent='BAY ROUTE SHOWDOWN  /  '+(race.bots.length+1)+' RACERS';
+function showRivalFinish(){
+  const rank=KairoRivals.rank(race,s);
+  screen('finish');$('heading').textContent=ordinal(rank);$('caption').textContent='BAY ROUTE SHOWDOWN  /  '+(race.bots.length+1)+' RACERS';
   const shiro=race.bots.find(b=>b.leader);
   const gap=shiro.finishAt===null?'BEAT SHIRO':Math.abs(race.playerFinishAt-shiro.finishAt)<.0005?'MATCHED SHIRO':
    (race.playerFinishAt>shiro.finishAt?'+':'−')+abs(race.playerFinishAt-shiro.finishAt).toFixed(3)+' S VS SHIRO';
@@ -484,8 +511,11 @@ function finish(){
   note.textContent=[count(race.clean,'close pass','close passes'),count(race.threads,'threaded gap','threaded gaps'),count(race.taps,'tap','taps')].join('  ·  ');
   const change=updated.tier>previousTier?'SHIRO LEVEL UP':updated.tier<previousTier?'SHIRO EASES OFF':'SHIRO HOLDS PACE';
   $('recap-title').textContent=change;$('recap-unit').textContent='NEXT  /  '+shiroTier();
-  $('again').textContent='RACE AGAIN  ❯';$('report').value=buildReport();$('diagnostics').hidden=false;return
- }
+  $('again').textContent='RACE AGAIN  ❯';$('report').value=buildReport();$('diagnostics').hidden=false;
+}
+
+function finish(){
+ if(race){beginFinishShot();return}
  const previous=best,previousSplits=ghost,pb=!previous||t<previous;
  screen('finish');
  $('heading').textContent=time(t);$('caption').textContent=pb?'NEW PERSONAL BEST':'RUN COMPLETE';
@@ -518,6 +548,10 @@ function clearInput(){
 }
 function key(e,down){
  const k=aliases[e.key]||e.key.toLowerCase();
+ if(state==='finishshot'){
+  if(down&&!e.repeat&&['escape','enter',' '].includes(k)){e.preventDefault();endFinishShot()}
+  return
+ }
  if(e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.target instanceof HTMLButtonElement&&(k==='enter'||k===' '))return;
  if(driveKeys.has(k)||['escape','r','enter','m'].includes(k))e.preventDefault();
@@ -582,9 +616,16 @@ function portraitHud(){
  const fade=c.createLinearGradient(0,0,0,top+125);
  fade.addColorStop(0,'#030716d9');fade.addColorStop(1,'#03071600');
  box(c,fade,0,0,w,top+125);
- label(c,race?'RIVAL RACE':'TIME TRIAL',left,top+2,10,red);
- label(c,time(t),left,top+29,29,'white','left','italic bold');
- label(c,race?'POS  '+racePosition():best?'PB  '+time(best):'3.60 KM  /  BAY ROUTE',right,top+27,12,'#cad6e4','right');
+ label(c,race?'POSITION':'TIME TRIAL',left,top+2,10,red);
+ if(race){
+  const place=KairoRivals.rank(race,s);
+  label(c,ordinal(place),left,top+33,35,place===1?'#ffcc77':'white','left','italic bold');
+  label(c,'/ 8',left+78,top+30,13,'#b5d0e0');
+  label(c,time(t),right,top+30,22,'white','right','italic bold')
+ }else{
+  label(c,time(t),left,top+29,29,'white','left','italic bold');
+  label(c,best?'PB  '+time(best):'3.60 KM  /  BAY ROUTE',right,top+27,12,'#cad6e4','right');
+ }
  box(c,'#ffffff50',left,top+41,w-32,3);
  box(c,red,left,top+41,(w-32)*s/lengthM,3);
  for(let i=0;i<=12;i++)box(c,'#ffffffbb',left+(w-32)*i/12,top+40,1,5);
@@ -606,11 +647,17 @@ function hud(){
 
  let c=ui,u=min(W/1160,H/650),red='#ff4632';
  c.clearRect(0,0,W,H);c.save();c.scale(u,u);let w=W/u,h=H/u;let fade=c.createLinearGradient(0,0,0,180);fade.addColorStop(0,'#030716cd');fade.addColorStop(1,'#03071600');box(c,fade,0,0,w,180);
- label(c,race?'RIVAL RACE':'TIME TRIAL',42,49,14,red);label(c,time(t),38,92,42,'white','left','italic bold');label(c,race?'POS   '+racePosition():'BEST   '+(best?time(best):'–:––.–––'),42,118,14,'#cad6e4');
+ if(race){
+  const place=KairoRivals.rank(race,s);
+  label(c,'POSITION',42,45,14,red);label(c,ordinal(place),37,107,64,place===1?'#ffcc77':'white','left','italic bold');
+  label(c,'/ 8',175,100,24,'#b5d0e0');label(c,time(t),42,136,22,'white','left','italic bold');
+ }else{
+  label(c,'TIME TRIAL',42,49,14,red);label(c,time(t),38,92,42,'white','left','italic bold');label(c,'BEST   '+(best?time(best):'–:––.–––'),42,118,14,'#cad6e4');
+ }
  box(c,'#ffffff55',w*.32,46,w*.36,3);box(c,red,w*.32,46,w*.36*s/3600,3);
  for(let i=0;i<=12;i++)box(c,'white',w*(.32+.03*i),44,2,7);
  label(c,((3600-s)/1000).toFixed(2)+' KM LEFT',w/2,76,14,'white','center');
- if(race)label(c,raceGap(),42,143,13,'#b5e9ff');
+ if(race)label(c,raceGap(),42,160,13,'#b5e9ff');
  let z=h-(touchMedia.matches?max(144,(innerHeight-hudLayout.touchTop)*H/innerHeight/u+25):46);
  label(c,Math.round(v*3.6),w-106,z,76,'white','right','bold italic');label(c,'KM/H',w-87,z,16);label(c,'G '+gear(),w-87,z-30,21,red);
  for(let i=0;i<24;i++)box(c,i<revs()/8090*24?red:'#ffffff40',w-262+i*9,z+13,7,6);
@@ -636,7 +683,7 @@ function loop(now){
  if(++frames%90===0&&avg>24&&worldTier<WORLD_SCALES.length-1){
   scale=WORLD_SCALES[++worldTier];resize()
  }
- }
+ }else if(state==='finishshot')renderFinishShot(now);
  requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop)
