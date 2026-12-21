@@ -1,0 +1,68 @@
+'use strict';
+// Race-only state. No RNG shared with the renderer or solo time trial.
+const KairoRivals=(()=>{
+ const {sin,abs,min,max,sign}=Math;
+ const SPECS=[
+  {name:'CYAN',lane:-3.30,start:18,pace:57.8,launch:10.9,phase:.10,color:'#46dcff',filter:'hue-rotate(169deg) saturate(.86) brightness(1.25)'},
+  {name:'GOLD',lane:3.30,start:21,pace:58.0,launch:10.8,phase:.38,color:'#ffd072',filter:'hue-rotate(44deg) saturate(.94) brightness(1.15)'},
+  {name:'VIOLET',lane:-2.93,start:40,pace:64.2,launch:11.5,phase:1.56,color:'#c3a0ff',filter:'hue-rotate(270deg) saturate(.78) brightness(1.32)'},
+  {name:'MINT',lane:2.74,start:53,pace:66.9,launch:11.8,phase:3.28,color:'#6effbe',filter:'hue-rotate(125deg) saturate(.72) brightness(1.25)'}
+ ];
+ const CONTACT=1.78,CLEAR=1.91,CLOSE=4.05,THREAD_WINDOW=.30;
+ const clamp=(n,lo,hi)=>max(lo,min(n,hi));
+ function create(length=3600){
+  return {length,elapsed:0,clean:0,threads:0,taps:0,pending:null,finishRank:null,
+   bots:SPECS.map((sp,id)=>({...sp,id,s:sp.start,x:sp.lane,v:0,finishAt:null,touched:false,credited:false,contact:false}))}
+ }
+ function rank(r,s){
+  if(r.finishRank!==null)return r.finishRank;
+  return 1+r.bots.filter(b=>b.finishAt!==null||b.s>s).length
+ }
+ function tick(r,dt,p){
+  if(!r.elapsed&&p.s<=0)return null;
+  const time0=r.elapsed;r.elapsed+=dt;
+  let penalty=false,award=null;
+  // Process chronological pass crossings when both rivals pass in one substep.
+  const passes=[];
+  for(const b of r.bots){
+   if(b.finishAt!==null){b.s+=b.v*dt;continue}
+   const prev=b.s,prevX=b.x;
+   const wave=.8*sin(prev*.017+b.phase)+.6*sin(prev*.008+b.phase*1.3);
+   const target=b.pace+wave;
+   b.v+=clamp(target-b.v,-7*dt,b.launch*dt);
+   const next=prev+b.v*dt;b.s=min(r.length,next);
+   const line=b.lane+.34*sin(next*.010+b.phase)+.22*sin(next*.023+b.phase);
+   b.x+=(line-b.x)*(1-Math.exp(-2.9*dt));
+   if(next>=r.length)b.finishAt=time0+dt*(r.length-prev)/max(.0001,next-prev);
+   const before=prev-p.previousS,after=b.s-p.s;
+   if(abs(after)<2.85&&abs(b.x-p.x)<CONTACT){
+    if(!b.contact){b.contact=true;b.touched=true;r.taps++;penalty=true}
+   }else if(abs(after)>6.5||abs(b.x-p.x)>2.7)b.contact=false;
+   // A second attempt is allowed if the car opens a gap again; never farm a credited pass.
+   if(after>10&&!b.contact)b.touched=false;
+   if(before>0&&after<=0&&!b.credited&&b.finishAt===null){
+    const f=before/(before-after),gap=prevX+(b.x-prevX)*f-(p.previousX+(p.x-p.previousX)*f);
+    if(!b.touched&&p.v>=24&&abs(gap)>=CLEAR&&abs(gap)<=CLOSE){
+     b.credited=true;passes.push({at:time0+f*dt,side:sign(gap),s:p.previousS+(p.s-p.previousS)*f});
+    }
+   }
+  }
+  passes.sort((a,b)=>a.at-b.at);
+  if(penalty)r.pending=null;
+  for(const pass of passes){
+   r.clean++;
+   const prior=r.pending;
+   if(!penalty&&prior&&pass.at-prior.at<=THREAD_WINDOW&&pass.s-prior.s<=18&&pass.side!==prior.side){
+    r.threads++;r.pending=null;award='thread';
+   }else{
+    r.pending=penalty?null:pass;if(award!=='thread')award='close';
+   }
+  }
+  if(p.s>=r.length&&r.finishRank===null){
+   const playerFinish=time0+dt*clamp((r.length-p.previousS)/max(.0001,p.s-p.previousS),0,1);
+   r.finishRank=1+r.bots.filter(b=>b.finishAt!==null&&b.finishAt<=playerFinish).length;
+  }
+  return award||penalty?{award,penalty}:null
+ }
+ return {create,tick,rank}
+})();
