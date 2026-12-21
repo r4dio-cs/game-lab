@@ -91,9 +91,12 @@ function drawRivals(){
   if(xp+width<0||xp-width>W)continue;
   c.save();c.globalAlpha=clamp((d-3.5)/1.6,0,1)*clamp((175-d)/24,0,1);
   glow(c,xp,foot-1,width*.62,width*.14,'#000000',.95);
-  for(const side of [-1,1])glow(c,xp+side*width*.24,foot+width*.13,width*.20,width*.30,'#ff240d',.47);
+  for(const side of [-1,1])glow(c,xp+side*width*.24,foot+width*.13,width*.20,width*.30,'#ff240d',b.braking?.83:.47);
   c.imageSmoothingEnabled=false;
   c.drawImage(tile,xp-width*.5,foot-width*.56,width,width*.56);
+  if(b.braking){
+   for(const side of [-1,1])glow(c,xp+side*width*.245,foot-width*.28,width*.19,width*.067,'#ff3424',.82);
+  }
   if(b.leader&&d>9&&d<114){
    const badgeSize=clamp(width*.18,7,17),yy=foot-width*.67;
    box(c,'#071520d9',xp-badgeSize*2,yy-badgeSize,badgeSize*4,badgeSize+3);
@@ -122,6 +125,10 @@ function raceFeedback(event){
  banner.textContent=thread?'THREAD THE NEEDLE':'CLOSE PASS';
  banner.dataset.pass=event.award;banner.hidden=false;
  passUntil=t+(thread?1.7:.66);passPing(thread)
+}
+function raceGap(){
+ const lead=race.bots.find(b=>b.leader),gap=Math.round(lead.s-s);
+ return abs(gap)<2?'SHIRO EVEN':gap>0?'SHIRO '+gap+' M AHEAD':'SHIRO '+abs(gap)+' M BACK'
 }
 function racePosition(){
  const p=KairoRivals.rank(race,s);
@@ -402,7 +409,7 @@ function screen(mode){
  $('pause').hidden=$('touch').hidden=mode!=='run';clearInput();layoutHud();alignMusic();updateAudio()
 }
 function start(mode=raceMode){
- raceMode=mode;race=mode==='rival'?KairoRivals.create(lengthM,shiroProfile.tier):null;passUntil=0;
+ raceMode=mode;race=mode==='rival'?KairoRivals.create(lengthM,shiroProfile.tier,bend):null;passUntil=0;
  $('pass-callout').hidden=true;$('pass-callout').dataset.pass='';
  last=0;resetReport();runId++;gearIndex=1;gearClock=0;audio();music.currentTime=0;s=x=v=steer=slip=t=shake=drift=flash=peak=0;trace=[];screen('run')
 }
@@ -447,7 +454,7 @@ function buildReport(){
   let n=0;const target=Math.ceil(r.count*f);
   for(let i=0;i<r.bins.length;i++){n+=r.bins[i];if(n>=target)return i===300?'300+':i}
  };
- return ['KAIRO / checkpoint 06 / local frame report',
+ return ['KAIRO / checkpoint 07 / local frame report',
   'Mode: '+raceMode+(race?' / Shiro '+shiroTier(race.tier):''),
   'Viewport: '+innerWidth+' × '+innerHeight+' CSS px • '+([...r.orientations].join(', ')||'not sampled'),
   'Active callbacks: '+r.count+(r.count?' • p50 '+find(.5)+' ms • p95 '+find(.95)+' ms':''),
@@ -586,6 +593,7 @@ function portraitHud(){
  if(v>10&&abs(turn)>.004)label(c,turn>0?'RIGHT  ❯❯':'❮❮  LEFT',w/2,top+86,18,'#ffcc77','center','italic bold');
  if(!s)label(c,touchMedia.matches?'HOLD GAS TO LAUNCH':'HOLD W OR ↑ TO LAUNCH',w/2,h*.57,15,'white','center','italic bold');
  else if(flash||drift>.3)label(c,flash?split:'DRIFT',left,top+61,12,'white');
+ else if(race)label(c,raceGap(),left,top+61,11,'#b5e9ff');
  label(c,'G '+gear(),left,speedY,18,red);
  label(c,Math.round(v*3.6),right-41,speedY,43,'white','right','italic bold');
  label(c,'KM/H',right,speedY,10,'white','right');
@@ -602,6 +610,7 @@ function hud(){
  box(c,'#ffffff55',w*.32,46,w*.36,3);box(c,red,w*.32,46,w*.36*s/3600,3);
  for(let i=0;i<=12;i++)box(c,'white',w*(.32+.03*i),44,2,7);
  label(c,((3600-s)/1000).toFixed(2)+' KM LEFT',w/2,76,14,'white','center');
+ if(race)label(c,raceGap(),42,143,13,'#b5e9ff');
  let z=h-(touchMedia.matches?max(144,(innerHeight-hudLayout.touchTop)*H/innerHeight/u+25):46);
  label(c,Math.round(v*3.6),w-106,z,76,'white','right','bold italic');label(c,'KM/H',w-87,z,16);label(c,'G '+gear(),w-87,z-30,21,red);
  for(let i=0;i<24;i++)box(c,i<revs()/8090*24?red:'#ffffff40',w-262+i*9,z+13,7,6);
